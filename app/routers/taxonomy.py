@@ -26,6 +26,9 @@ category_router = make_router(
     out_schema=CategoryOut,
     sortable=CATEGORY_SORTABLE,
     pk_name="category_id",
+    protected=True,
+    audit=True,
+    permission_write=("category", "write"),
 )
 
 type_router = make_router(
@@ -36,6 +39,9 @@ type_router = make_router(
     out_schema=TypeOut,
     sortable=TYPE_SORTABLE,
     pk_name="type_id",
+    protected=True,
+    audit=True,
+    permission_write=("type", "write"),
 )
 
 vendor_router = make_router(
@@ -46,4 +52,7 @@ vendor_router = make_router(
     out_schema=VendorOut,
     sortable=VENDOR_SORTABLE,
     pk_name="vendor_id",
+    protected=True,
+    audit=True,
+    permission_write=("vendor", "write"),
 )

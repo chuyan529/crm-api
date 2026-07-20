@@ -34,6 +34,7 @@ from app.models import (  # noqa: F401  (register all models)
 )
 from app.models.junction import z_permission_role, z_role_user  # noqa: F401
 from app.routers import (
+    auth_router,
     category_router,
     clients_router,
     followups_router,
@@ -54,6 +55,12 @@ from app.utils.errors import (
     unhandled_exception_handler,
     validation_error_handler,
 )
+from fastapi.exceptions import RequestValidationError
+
+import logging
+
+logger = logging.getLogger("crm")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -72,11 +79,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-from fastapi.exceptions import RequestValidationError  # noqa: E402
-
 app.add_exception_handler(APIError, api_error_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.add_exception_handler(Exception, unhandled_exception_handler)
+
+
+@app.get("/")
+async def root() -> dict[str, str]:
+    return {"message": f"{PROJECT_NAME} v{VERSION} is running", "docs": f"{API_V1_PREFIX}/docs"}
 
 api_v1 = FastAPI(root_path=API_V1_PREFIX)
 
@@ -97,6 +107,7 @@ for r in (
 ):
     api_v1.include_router(r)
 
+api_v1.include_router(auth_router)
 
 app.mount(API_V1_PREFIX, api_v1)
 

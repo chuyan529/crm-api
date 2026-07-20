@@ -5,9 +5,10 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..core.deps import get_current_user, require_permission
 from ..crud import permission_crud, role_crud, setting_crud, user_crud
 from ..dependencies.database import get_db
-from ..models import z_permission_role, z_role_user
+from ..models import Role, User, z_permission_role, z_role_user
 from ..routers.helpers import make_router
 from ..schemas.rbac import (
     PERMISSION_SORTABLE,
@@ -33,6 +34,9 @@ permission_router = make_router(
     out_schema=PermissionOut,
     sortable=PERMISSION_SORTABLE,
     pk_name="permission_id",
+    protected=True,
+    audit=True,
+    permission_write=("permission", "write"),
 )
 
 role_router = make_router(
@@ -43,6 +47,9 @@ role_router = make_router(
     out_schema=RoleOut,
     sortable=ROLE_SORTABLE,
     pk_name="role_id",
+    protected=True,
+    audit=True,
+    permission_write=("role", "write"),
 )
 
 setting_router = make_router(
@@ -54,6 +61,9 @@ setting_router = make_router(
     sortable=SETTING_SORTABLE,
     pk_name="setting_id",
     can_delete=False,
+    protected=True,
+    audit=True,
+    permission_write=("setting", "write"),
 )
 
 
@@ -75,7 +85,10 @@ async def _bind(table, parent_col, child_col, parent_id: int, child_id: int, db)
 
 @role_router.post("/{role_id}/permissions/{permission_id}", status_code=204)
 async def attach_permission(
-    role_id: int, permission_id: int, db: AsyncSession = Depends(get_db)
+    role_id: int,
+    permission_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_permission("role", "write")),
 ):
     await role_crud.get(db, role_id)
     await permission_crud.get(db, permission_id)
@@ -91,7 +104,10 @@ async def attach_permission(
 
 @role_router.delete("/{role_id}/permissions/{permission_id}", status_code=204)
 async def detach_permission(
-    role_id: int, permission_id: int, db: AsyncSession = Depends(get_db)
+    role_id: int,
+    permission_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_permission("role", "write")),
 ):
     await db.execute(
         z_permission_role.delete().where(
@@ -103,7 +119,12 @@ async def detach_permission(
 
 
 @role_router.post("/{role_id}/users/{user_id}", status_code=204)
-async def attach_user(role_id: int, user_id: int, db: AsyncSession = Depends(get_db)):
+async def attach_user(
+    role_id: int,
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_permission("role", "write")),
+):
     await role_crud.get(db, role_id)
     await user_crud.get(db, user_id)
     await _bind(
@@ -117,7 +138,12 @@ async def attach_user(role_id: int, user_id: int, db: AsyncSession = Depends(get
 
 
 @role_router.delete("/{role_id}/users/{user_id}", status_code=204)
-async def detach_user(role_id: int, user_id: int, db: AsyncSession = Depends(get_db)):
+async def detach_user(
+    role_id: int,
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_permission("role", "write")),
+):
     await db.execute(
         z_role_user.delete().where(
             z_role_user.c.z_role_user_role_id == role_id,
@@ -128,6 +154,10 @@ async def detach_user(role_id: int, user_id: int, db: AsyncSession = Depends(get
 
 
 # Settings have no soft-delete column; deletion is intentionally unsupported.
+# The endpoint is kept (and protected) purely to return a clear error.
 @setting_router.delete("/{setting_id}", status_code=204)
-async def delete_setting():
+async def delete_setting(
+    setting_id: int,
+    user: User = Depends(require_permission("setting", "write")),
+):
     raise BadRequestError("Setting deletion is not supported")

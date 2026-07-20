@@ -15,4 +15,7 @@ router = make_router(
     sortable=CLIENT_SORTABLE,
     pk_name="client_id",
     filters=[FilterSpec(Client.client_user_id, "client_user_id")],
+    protected=True,
+    audit=True,
+    permission_write=("client", "write"),
 )

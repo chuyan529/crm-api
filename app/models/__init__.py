@@ -5,6 +5,8 @@ names exactly (every field name in this schema is unique).
 """
 from __future__ import annotations
 
+from typing import Optional
+
 from sqlalchemy import (
     Date,
     DateTime,
@@ -18,6 +20,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..dependencies.database import Base
+from .refresh_token import RefreshToken  # noqa: E402
 
 
 class Category(Base):
@@ -175,7 +178,7 @@ class Invoice(Base):
     user: Mapped["User"] = relationship(back_populates="invoices")
     client: Mapped["Client"] = relationship(back_populates="invoices")
     items: Mapped[list["InvoiceItem"]] = relationship(
-        back_populates="invoice", cascade="all, delete-orphan"
+        back_populates="invoice", cascade="all, delete-orphan", lazy="selectin"
     )
 
 
@@ -353,7 +356,7 @@ class Quotation(Base):
     user: Mapped["User"] = relationship(back_populates="quotations")
     client: Mapped["Client"] = relationship(back_populates="quotations")
     items: Mapped[list["QuotationItem"]] = relationship(
-        back_populates="quotation", cascade="all, delete-orphan"
+        back_populates="quotation", cascade="all, delete-orphan", lazy="selectin"
     )
 
 
@@ -449,6 +452,9 @@ class User(Base):
     user_name: Mapped[str] = mapped_column(String(80), nullable=False)
     user_username: Mapped[str] = mapped_column(String(80), nullable=False)
     user_password: Mapped[str] = mapped_column(String(80), nullable=False)
+    user_password_hash: Mapped[Optional[str]] = mapped_column(
+        String(255), nullable=True
+    )
     user_phone: Mapped[str] = mapped_column(String(30), nullable=False)
     user_fax: Mapped[str] = mapped_column(String(30), nullable=False)
     user_email: Mapped[str] = mapped_column(String(300), nullable=False)

@@ -1,7 +1,7 @@
 """Shared utilities for soft-delete handling and timestamp management."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,8 +11,12 @@ from ..models import Base
 
 
 def now() -> datetime:
-    """Return current UTC datetime used for *_create / *_modify fields."""
-    return datetime.utcnow()
+    """Return current UTC datetime used for *_create / *_modify fields.
+
+    MySQL ``DATETIME`` columns are timezone-naive, so we return naive UTC to
+    avoid offset-aware/naive comparison errors.
+    """
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 async def soft_delete(

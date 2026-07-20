@@ -111,9 +111,11 @@ class CRUD:
         self, db: AsyncSession, pk_value: int, delete_reason: str = ""
     ) -> None:
         if not is_soft_deletable(self.model):
-            raise NotImplementedError(
-                f"{self.resource_name} does not support deletion"
-            )
+            # No soft-delete column (e.g. document line items): hard delete.
+            obj = await self.get(db, pk_value)
+            await db.delete(obj)
+            await db.commit()
+            return
         rowcount = await soft_delete(db, self.model, pk_value, delete_reason)
         if rowcount == 0:
             raise NotFoundError(self.resource_name)

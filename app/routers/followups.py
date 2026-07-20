@@ -23,4 +23,7 @@ router = make_router(
         FilterSpec(Followup.followup_client_id, "followup_client_id"),
         FilterSpec(Followup.followup_user_id, "followup_user_id"),
     ],
+    protected=True,
+    audit=True,
+    permission_write=("followup", "write"),
 )

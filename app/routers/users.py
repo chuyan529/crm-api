@@ -11,16 +11,29 @@ from ..schemas.users import USER_SORTABLE, UserCreate, UserOut, UserUpdate
 from ..utils.errors import BadRequestError
 
 
-async def _ensure_unique_username(payload: UserCreate, db: AsyncSession) -> None:
-    exists = (
-        await db.execute(
-            select(func.count()).where(
-                User.user_username == payload.user_username,
-                User.user_deleted == "N",
-            )
-        )
-    ).scalar_one() > 0
-    if exists:
+async def _ensure_unique_username_create(payload: UserCreate, db: AsyncSession) -> None:
+    """Reject duplicate usernames on creation."""
+    await _assert_username_free(payload.user_username, db)
+
+
+async def _ensure_unique_username_update(
+    payload: UserUpdate, db: AsyncSession, user_id: int
+) -> None:
+    """Reject duplicate usernames on update (ignoring the user itself)."""
+    if payload.user_username is None:
+        return
+    await _assert_username_free(payload.user_username, db, exclude_id=user_id)
+
+
+async def _assert_username_free(
+    username: str, db: AsyncSession, exclude_id: int | None = None
+) -> None:
+    stmt = select(func.count()).where(
+        User.user_username == username, User.user_deleted == "N"
+    )
+    if exclude_id is not None:
+        stmt = stmt.where(User.user_id != exclude_id)
+    if (await db.execute(stmt)).scalar_one() > 0:
         raise BadRequestError("user_username already exists")
 
 
@@ -32,5 +45,9 @@ router = make_router(
     out_schema=UserOut,
     sortable=USER_SORTABLE,
     pk_name="user_id",
-    pre_create=_ensure_unique_username,
+    pre_create=_ensure_unique_username_create,
+    pre_update=_ensure_unique_username_update,
+    protected=True,
+    audit=True,
+    permission_write=("user", "write"),
 )

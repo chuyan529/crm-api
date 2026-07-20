@@ -24,4 +24,7 @@ router = make_router(
         FilterSpec(Product.product_vendor_id, "product_vendor_id"),
         FilterSpec(Product.product_type_id, "product_type_id"),
     ],
+    protected=True,
+    audit=True,
+    permission_write=("product", "write"),
 )
