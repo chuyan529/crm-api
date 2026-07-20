@@ -8,10 +8,12 @@ or, from the project root, ``uvicorn app.main:app --reload`` works too.
 """
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.config import API_V1_PREFIX, PROJECT_NAME, VERSION
+from app.config import API_V1_PREFIX, CORS_ORIGINS, PROJECT_NAME, VERSION
 from app.dependencies.database import Base, engine
 from app.models import (  # noqa: F401  (register all models)
     Category,
@@ -53,11 +55,18 @@ from app.utils.errors import (
     validation_error_handler,
 )
 
-app = FastAPI(title=PROJECT_NAME, version=VERSION)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Tables are expected to already exist in the MySQL database.
+    # Call Base.metadata.create_all(engine) here only if you need auto-create.
+    yield
+
+
+app = FastAPI(title=PROJECT_NAME, version=VERSION, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -95,10 +104,3 @@ app.mount(API_V1_PREFIX, api_v1)
 @app.get("/")
 async def root() -> dict[str, str]:
     return {"message": f"{PROJECT_NAME} v{VERSION} is running", "docs": f"{API_V1_PREFIX}/docs"}
-
-
-@app.on_event("startup")
-async def on_startup() -> None:
-    # Tables are expected to already exist in the MySQL database.
-    # Call Base.metadata.create_all(engine) only if you need auto-create.
-    pass

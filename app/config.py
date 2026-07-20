@@ -30,5 +30,12 @@ SYNC_DATABASE_URL = (
 
 API_V1_PREFIX = "/api/v1"
 
+# Comma-separated list of allowed CORS origins (no spaces around commas).
+CORS_ORIGINS = [
+    o.strip()
+    for o in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+    if o.strip()
+]
+
 PROJECT_NAME = "CRM API"
 VERSION = "1.0.0"

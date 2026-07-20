@@ -68,7 +68,7 @@ class Client(Base):
     client_companywebsite: Mapped[str] = mapped_column(String(300), nullable=False)
     client_companyremark: Mapped[str] = mapped_column(Text, nullable=False)
     client_from: Mapped[str] = mapped_column(String(30), nullable=False)
-    client_deletereason: Mapped[str] = mapped_column(String(300), nullable=False)
+    client_deletereason: Mapped[str] = mapped_column(String(300), nullable=False, default="")
     client_create: Mapped[DateTime] = mapped_column(
         DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
     )
@@ -160,7 +160,7 @@ class Invoice(Base):
         Enum("Y", "N"), nullable=False, server_default="N"
     )
     invoice_accountremark: Mapped[str] = mapped_column(String(80), nullable=False)
-    invoice_deletereason: Mapped[str] = mapped_column(String(80), nullable=False)
+    invoice_deletereason: Mapped[str] = mapped_column(String(80), nullable=False, default="")
     invoice_issue: Mapped[Date] = mapped_column(Date, nullable=False)
     invoice_create: Mapped[DateTime] = mapped_column(
         DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
@@ -338,7 +338,7 @@ class Quotation(Base):
     quotation_confirmed: Mapped[str] = mapped_column(
         Enum("Y", "N"), nullable=False, server_default="N"
     )
-    quotation_deletereason: Mapped[str] = mapped_column(String(80), nullable=False)
+    quotation_deletereason: Mapped[str] = mapped_column(String(80), nullable=False, default="")
     quotation_issue: Mapped[Date] = mapped_column(Date, nullable=False)
     quotation_create: Mapped[DateTime] = mapped_column(
         DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
@@ -426,7 +426,7 @@ class Type(Base):
         Integer, primary_key=True, autoincrement=True
     )
     type_name: Mapped[str] = mapped_column(String(30), nullable=False)
-    type_deletereason: Mapped[str] = mapped_column(String(80), nullable=False)
+    type_deletereason: Mapped[str] = mapped_column(String(80), nullable=False, default="")
     type_create: Mapped[DateTime] = mapped_column(
         DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
     )
@@ -455,7 +455,7 @@ class User(Base):
     user_login: Mapped[str] = mapped_column(
         Enum("Y", "N"), nullable=False, server_default="N"
     )
-    user_deletereason: Mapped[str] = mapped_column(String(80), nullable=False)
+    user_deletereason: Mapped[str] = mapped_column(String(80), nullable=False, default="")
     user_create: Mapped[DateTime] = mapped_column(
         DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
     )
@@ -482,7 +482,7 @@ class Vendor(Base):
         Integer, primary_key=True, autoincrement=True
     )
     vendor_name: Mapped[str] = mapped_column(String(30), nullable=False)
-    vendor_deletereason: Mapped[str] = mapped_column(String(80), nullable=False)
+    vendor_deletereason: Mapped[str] = mapped_column(String(80), nullable=False, default="")
     vendor_create: Mapped[DateTime] = mapped_column(
         DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
     )

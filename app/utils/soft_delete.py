@@ -27,15 +27,15 @@ async def soft_delete(
     pk_col = list(table.primary_key.columns)[0]
     deleted_col = table.c[f"{table.name}_deleted"]
     modify_col = table.c.get(f"{table.name}_modify")
+    reason_col = table.c.get(f"{table.name}_deletereason")
 
-    stmt = update(model).where(pk_col == pk_value).values(deleted_col="Y")
+    values = {deleted_col: "Y"}
     if modify_col is not None:
-        stmt = stmt.values(modify_col=now())
-    if delete_reason:
-        reason_col = table.c.get(f"{table.name}_deletereason")
-        if reason_col is not None:
-            stmt = stmt.values(reason_col=delete_reason)
+        values[modify_col] = now()
+    if delete_reason and reason_col is not None:
+        values[reason_col] = delete_reason
 
+    stmt = update(model).where(pk_col == pk_value).values(values)
     result = await db.execute(stmt)
     await db.commit()
     return result.rowcount
