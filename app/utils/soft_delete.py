@@ -1,0 +1,46 @@
+"""Shared utilities for soft-delete handling and timestamp management."""
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Mapper
+
+from ..models import Base
+
+
+def now() -> datetime:
+    """Return current UTC datetime used for *_create / *_modify fields."""
+    return datetime.utcnow()
+
+
+async def soft_delete(
+    db: AsyncSession, model: type[Base], pk_value: int, delete_reason: str = ""
+) -> int:
+    """Perform a soft delete by setting ``<table>_deleted = 'Y'``.
+
+    Returns the number of rows affected.
+    """
+    mapper: Mapper = model.__mapper__
+    table = mapper.mapped_table
+    pk_col = list(table.primary_key.columns)[0]
+    deleted_col = table.c[f"{table.name}_deleted"]
+    modify_col = table.c.get(f"{table.name}_modify")
+
+    stmt = update(model).where(pk_col == pk_value).values(deleted_col="Y")
+    if modify_col is not None:
+        stmt = stmt.values(modify_col=now())
+    if delete_reason:
+        reason_col = table.c.get(f"{table.name}_deletereason")
+        if reason_col is not None:
+            stmt = stmt.values(reason_col=delete_reason)
+
+    result = await db.execute(stmt)
+    await db.commit()
+    return result.rowcount
+
+
+def is_soft_deletable(model: type[Base]) -> bool:
+    """Whether a model supports soft delete (has ``<table>_deleted``)."""
+    return f"{model.__tablename__}_deleted" in model.__table__.columns

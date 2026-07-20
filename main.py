@@ -1,15 +1,104 @@
-"""Minimal FastAPI application entrypoint.
+"""Application entry point.
 
 Run with::
 
     uvicorn main:app --reload
+
+or, from the project root, ``uvicorn app.main:app --reload`` works too.
 """
+from __future__ import annotations
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI(title="CRM API", version="0.1.0")
+from app.config import API_V1_PREFIX, PROJECT_NAME, VERSION
+from app.dependencies.database import Base, engine
+from app.models import (  # noqa: F401  (register all models)
+    Category,
+    Client,
+    Followup,
+    Invoice,
+    InvoiceItem,
+    Log,
+    Permission,
+    Product,
+    Quotation,
+    QuotationItem,
+    Role,
+    Setting,
+    Type,
+    User,
+    Vendor,
+)
+from app.models.junction import z_permission_role, z_role_user  # noqa: F401
+from app.routers import (
+    category_router,
+    clients_router,
+    followups_router,
+    invoices_router,
+    logs_router,
+    permission_router,
+    products_router,
+    quotations_router,
+    role_router,
+    setting_router,
+    type_router,
+    users_router,
+    vendor_router,
+)
+from app.utils.errors import (
+    APIError,
+    api_error_handler,
+    unhandled_exception_handler,
+    validation_error_handler,
+)
+
+app = FastAPI(title=PROJECT_NAME, version=VERSION)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+from fastapi.exceptions import RequestValidationError  # noqa: E402
+
+app.add_exception_handler(APIError, api_error_handler)
+app.add_exception_handler(RequestValidationError, validation_error_handler)
+app.add_exception_handler(Exception, unhandled_exception_handler)
+
+api_v1 = FastAPI(root_path=API_V1_PREFIX)
+
+for r in (
+    users_router,
+    clients_router,
+    products_router,
+    category_router,
+    type_router,
+    vendor_router,
+    quotations_router,
+    invoices_router,
+    followups_router,
+    permission_router,
+    role_router,
+    setting_router,
+    logs_router,
+):
+    api_v1.include_router(r)
+
+
+app.mount(API_V1_PREFIX, api_v1)
 
 
 @app.get("/")
-def root() -> dict[str, str]:
-    return {"message": "CRM API is running"}
+async def root() -> dict[str, str]:
+    return {"message": f"{PROJECT_NAME} v{VERSION} is running", "docs": f"{API_V1_PREFIX}/docs"}
+
+
+@app.on_event("startup")
+async def on_startup() -> None:
+    # Tables are expected to already exist in the MySQL database.
+    # Call Base.metadata.create_all(engine) only if you need auto-create.
+    pass
