@@ -456,11 +456,8 @@ class User(Base):
         String(255), nullable=True
     )
     user_phone: Mapped[str] = mapped_column(String(30), nullable=False)
-    user_fax: Mapped[str] = mapped_column(String(30), nullable=False)
+    user_fax: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
     user_email: Mapped[str] = mapped_column(String(300), nullable=False)
-    user_login: Mapped[str] = mapped_column(
-        Enum("Y", "N"), nullable=False, server_default="N"
-    )
     user_deletereason: Mapped[str] = mapped_column(String(80), nullable=False, default="")
     user_create: Mapped[DateTime] = mapped_column(
         DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")

@@ -13,9 +13,8 @@ class UserBase(BaseModel):
     user_name: str = Field(..., max_length=80)
     user_username: str = Field(..., max_length=80)
     user_phone: str = Field(..., max_length=30)
-    user_fax: str = Field(..., max_length=30)
+    user_fax: Optional[str] = Field(None, max_length=30)
     user_email: str = Field(..., max_length=300)
-    user_login: str = Field("N", pattern="^(Y|N)$")
 
 
 class UserCreate(UserBase):
@@ -39,7 +38,6 @@ class UserUpdate(BaseModel):
     user_phone: Optional[str] = Field(None, max_length=30)
     user_fax: Optional[str] = Field(None, max_length=30)
     user_email: Optional[str] = Field(None, max_length=300)
-    user_login: Optional[str] = Field(None, pattern="^(Y|N)$")
     user_deletereason: Optional[str] = Field(None, max_length=80)
     # Computed from ``user_password`` when supplied; never client-supplied.
     user_password_hash: Optional[str] = Field(None, max_length=255)
@@ -68,7 +66,6 @@ USER_SORTABLE = {
     "user_name",
     "user_username",
     "user_email",
-    "user_login",
     "user_create",
     "user_modify",
 }

@@ -9,6 +9,7 @@ from ..models import User
 from ..routers.helpers import make_router
 from ..schemas.users import USER_SORTABLE, UserCreate, UserOut, UserUpdate
 from ..utils.errors import BadRequestError
+from ..routers.helpers import FilterSpec, make_router
 
 
 async def _ensure_unique_username_create(payload: UserCreate, db: AsyncSession) -> None:
@@ -45,6 +46,11 @@ router = make_router(
     out_schema=UserOut,
     sortable=USER_SORTABLE,
     pk_name="user_id",
+    filters=[
+        FilterSpec(User.user_name, "user_name", str, substring=True),
+        FilterSpec(User.user_phone, "user_phone", str, substring=True),
+        FilterSpec(User.user_email, "user_email", str, substring=True),
+    ],
     pre_create=_ensure_unique_username_create,
     pre_update=_ensure_unique_username_update,
     protected=True,

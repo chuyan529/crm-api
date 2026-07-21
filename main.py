@@ -90,6 +90,10 @@ async def root() -> dict[str, str]:
 
 api_v1 = FastAPI(root_path=API_V1_PREFIX)
 
+api_v1.add_exception_handler(APIError, api_error_handler)
+api_v1.add_exception_handler(RequestValidationError, validation_error_handler)
+api_v1.add_exception_handler(Exception, unhandled_exception_handler)
+
 for r in (
     users_router,
     clients_router,

@@ -63,9 +63,8 @@ class CRUD:
         if f is not None:
             conditions.append(f)
         if extra_filters:
-            for col, value in extra_filters:
-                if value is not None:
-                    conditions.append(col == value)
+            for expr in extra_filters:
+                conditions.append(expr)
 
         base = select(self.model)
         if conditions:

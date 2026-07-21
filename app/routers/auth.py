@@ -72,7 +72,6 @@ async def login(payload: LoginRequest, request: Request, db: AsyncSession = Depe
 
     access = create_access_token(user.user_id)
     refresh = create_refresh_token(user.user_id)
-    user.user_login = "Y"
     db.add(user)
     await db.commit()
     await _store_refresh_token(db, user.user_id, refresh)
@@ -132,9 +131,6 @@ async def logout(
             await _revoke_refresh_token(db, raw)
         except jwt.PyJWTError:
             pass  # access token; nothing to revoke server-side
-    user.user_login = "N"
-    db.add(user)
-    await db.commit()
 
 
 @router.get("/me", response_model=UserOut)

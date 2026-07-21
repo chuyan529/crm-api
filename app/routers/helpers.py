@@ -25,17 +25,33 @@ def build_list_response(items: Sequence[Any], total: int, page: Pagination) -> P
 class FilterSpec:
     """Declarative description of one optional list-filter query parameter."""
 
-    def __init__(self, column: Any, query_name: str, kind: type = int):
+    def __init__(
+        self, column: Any, query_name: str, kind: type = int, substring: bool = False
+    ):
         self.column = column
         self.query_name = query_name
         self.kind = kind
+        self.substring = substring
 
 
 def _make_filter_dependency(specs: list[FilterSpec]) -> Callable:
-    """Build a dependency exposing ``specs`` as optional query params."""
+    """Build a dependency exposing ``specs`` as optional query params.
 
-    async def resolver(**values: Any) -> Optional[list[tuple[Any, Any]]]:
-        return [(s.column, values[s.query_name]) for s in specs] or None
+    Each spec becomes a pre-built SQLAlchemy predicate so the list handler
+    only has to append the conditions (exact match by default, substring
+    ``ILIKE`` when ``substring=True``).
+    """
+
+    async def resolver(**values: Any) -> Optional[list[Any]]:
+        conditions: list[Any] = []
+        for s in specs:
+            value = values.get(s.query_name)
+            if value is None:
+                continue
+            conditions.append(
+                s.column.ilike(f"%{value}%") if s.substring else s.column == value
+            )
+        return conditions or None
 
     resolver.__signature__ = inspect.Signature(
         [
@@ -160,13 +176,26 @@ def make_router(
         if audit and user is not None:
             await write_audit_log(db, user, request, action, record_id)
 
+    # The path placeholder is ``/{pk_name}`` (e.g. ``/users/{user_id}``), so the
+    # single-item handlers MUST accept a parameter named exactly ``pk_name`` or
+    # FastAPI will bind the id to nothing and the lookup will 404 for every id.
+    _pk_param = inspect.Parameter(
+        pk_name, inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=int
+    )
+    _request_param = inspect.Parameter(
+        "request", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=Request
+    )
+    _db_param = inspect.Parameter(
+        "db", inspect.Parameter.POSITIONAL_OR_KEYWORD, default=Depends(get_db)
+    )
+
     @router.get("", response_model=Page[out_schema])
     async def list_items(
         request: Request,
         db: AsyncSession = Depends(get_db),
         page: Pagination = Depends(pagination_params),
         sort=Depends(sort_dep),
-        built_filters: Optional[list[tuple[Any, Any]]] = Depends(filter_dependency)
+        built_filters: Optional[list[Any]] = Depends(filter_dependency)
         if filter_dependency
         else None,
     ):
@@ -175,13 +204,12 @@ def make_router(
         )
         return build_list_response(items, total, page)
 
-    @router.get(id_path, response_model=out_schema)
-    async def get_item(
-        request: Request,
-        db: AsyncSession = Depends(get_db),
-        pk_value: int = 0,
-    ):
+    async def get_item(request: Request, db: AsyncSession, **kwargs):
+        pk_value = kwargs[pk_name]
         return await crud.get(db, pk_value)
+
+    get_item.__signature__ = inspect.Signature([_request_param, _pk_param, _db_param])
+    router.get(id_path, response_model=out_schema)(get_item)
 
     if create_endpoint is not None:
         create_item = router.post("", response_model=out_schema, status_code=201)(
@@ -201,35 +229,46 @@ def make_router(
             await _maybe_audit(db, request, "create", getattr(obj, crud.pk.name))
             return obj
 
+    _body_param = inspect.Parameter(
+        "body", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=update_schema
+    )
+
     if can_update:
-        @router.put(id_path, response_model=out_schema)
-        async def update_item(
-            request: Request,
-            body: update_schema,
-            db: AsyncSession = Depends(get_db),
-            pk_value: int = 0,
-        ):
+
+        async def update_item(request: Request, body: update_schema, db: AsyncSession, **kwargs):
+            pk_value = kwargs[pk_name]
             if pre_update is not None:
                 await pre_update(body, db, pk_value)
             obj = await crud.update(db, pk_value, body.model_dump(exclude_unset=True))
             await _maybe_audit(db, request, "update", pk_value)
             return obj
+
+        update_item.__signature__ = inspect.Signature(
+            [_request_param, _body_param, _pk_param, _db_param]
+        )
+        router.put(id_path, response_model=out_schema)(update_item)
     else:
-        async def update_item(request: Request, pk_value: int = 0):
+
+        async def update_item(request: Request, **kwargs):
             raise NotImplementedError
 
+        update_item.__signature__ = inspect.Signature([_request_param, _pk_param])
+
     if can_delete:
-        @router.delete(id_path, status_code=204)
-        async def delete_item(
-            request: Request,
-            db: AsyncSession = Depends(get_db),
-            pk_value: int = 0,
-        ):
+
+        async def delete_item(request: Request, db: AsyncSession, **kwargs):
+            pk_value = kwargs[pk_name]
             await crud.delete(db, pk_value)
             await _maybe_audit(db, request, "delete", pk_value)
+
+        delete_item.__signature__ = inspect.Signature([_request_param, _pk_param, _db_param])
+        router.delete(id_path, status_code=204)(delete_item)
     else:
-        async def delete_item(request: Request, pk_value: int = 0):
+
+        async def delete_item(request: Request, **kwargs):
             raise NotImplementedError
+
+        delete_item.__signature__ = inspect.Signature([_request_param, _pk_param])
 
     # Bind the concrete schema classes so FastAPI/Pydantic resolve them.
     if create_endpoint is None and can_create:
